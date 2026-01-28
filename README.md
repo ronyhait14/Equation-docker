@@ -46,7 +46,7 @@ Equation AI is a sophisticated investment analysis platform powered by a multi-a
   - Finnhub API key
   - FMP API key
 
-## 🚀 Quick Start
+## 🚀 Quick Start (Local)
 
 1. **Clone the repository**
 ```bash
@@ -91,6 +91,56 @@ pnpm dev
 - Frontend: http://localhost:3000
 - Backend API: http://localhost:8000
 - API Documentation: http://localhost:8000/docs
+
+## 🐳 Run with Docker (Recommended for Easy Sharing)
+
+This repository includes Docker setup so anyone can run the full stack with a single action.
+
+### 1. Prerequisites
+
+- Docker Desktop installed and running
+- Git (to clone the repository)
+
+### 2. Environment variables
+
+In the project root, create a `.env.local` file (if it does not exist) with:
+
+```bash
+GOOGLE_API_KEY=your_gemini_api_key
+FINNHUB_API_KEY=your_finnhub_api_key
+FMP_API_KEY=your_fmp_api_key
+```
+
+The same file is used by both the backend and frontend containers.
+
+### 3. One-click start on Windows
+
+On Windows, simply double-click `START_DOCKER.bat` in the project root.  
+This will:
+
+- Build and start the **backend** (FastAPI) on port `8000`
+- Build and start the **frontend** (Next.js) on port `3000`
+- Mount `equation.db` from the host so the SQLite database persists
+
+Once the build is finished:
+
+- Frontend: `http://localhost:3000`
+- Backend API: `http://localhost:8000`
+- API docs: `http://localhost:8000/docs`
+
+### 4. Manual Docker commands (optional)
+
+If you prefer the terminal:
+
+```bash
+docker compose up --build
+```
+
+To stop the app:
+
+```bash
+docker compose down
+```
 
 ## 📚 Documentation
 

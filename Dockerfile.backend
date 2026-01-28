@@ -1,0 +1,26 @@
+FROM python:3.13-slim
+
+WORKDIR /app
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1
+
+# Install system dependencies (for any wheels that need build tools)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+  && rm -rf /var/lib/apt/lists/*
+
+# Copy backend source and (optionally) existing SQLite DB
+COPY backend/ ./backend/
+COPY equation.db ./equation.db
+
+WORKDIR /app/backend
+
+# Install Python dependencies
+RUN pip install --no-cache-dir -r requirements.txt
+
+EXPOSE 8000
+
+# Run FastAPI with Uvicorn in production mode
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+
