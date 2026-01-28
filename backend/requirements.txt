@@ -1,0 +1,38 @@
+# Equation AI Backend Requirements
+# Production-ready dependencies for FastAPI backend service
+
+# Core Framework
+fastapi==0.109.0              # Web framework for building REST APIs
+uvicorn[standard]==0.27.0     # ASGI server for running FastAPI
+uvicorn==0.27.0
+
+# HTTP & Async
+httpx==0.26.0                 # Async HTTP client for external API calls
+
+# Data Validation
+pydantic==2.5.0               # Data validation using Python type hints
+
+# Environment & Configuration
+python-dotenv==1.0.0          # Load environment variables from .env files
+
+# Standard Library Dependencies (included with Python, listed for reference)
+# - os: File system operations
+# - json: JSON parsing and serialization
+# - asyncio: Asynchronous programming
+# - sqlite3: Lightweight database
+# - datetime: Date/time handling
+# - typing: Type hints support
+
+# Installation Instructions:
+# pip install -r requirements.txt
+
+# Development/Testing (optional, not included):
+# pytest==7.4.0
+# black==23.11.0
+# flake8==6.1.0
+# mypy==1.7.0
+
+# API Documentation:
+# FastAPI auto-generates interactive API docs at:
+#   http://localhost:8000/docs (Swagger UI)
+#   http://localhost:8000/redoc (ReDoc)
