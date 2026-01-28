@@ -25,6 +25,11 @@ export interface AnalysisReport {
   investmentThesis?: string[];
   primaryRisks?: string[];
   createdAt: string;
+  /**
+   * Optional convenience alias used by some UI components.
+   * Prefer `ticker` for display and API calls.
+   */
+  symbol?: string;
   steps: StepResult[];
   swot: {
     strengths: string[];
@@ -57,8 +62,17 @@ export interface AnalysisReport {
     revenue: number;
     revenueGrowth: number;
     grossMargin: number;
+    operatingMargin?: number;
     eps: number;
   };
+  high52Week?: number;
+  low52Week?: number;
+  priceHistory?: Array<{
+    date: string;
+    price: number;
+    high52Week?: number;
+    low52Week?: number;
+  }>;
   news?: Array<{
     headline: string;
     url: string;

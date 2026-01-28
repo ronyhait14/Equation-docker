@@ -792,7 +792,7 @@ export function AnalysisReportView({ report, onClose }: AnalysisReportViewProps)
           className="bg-white rounded-2xl shadow-lg border border-gray-100 p-6"
         >
           <StockPriceChart
-            symbol={report.symbol}
+            symbol={report.ticker}
             currentPrice={report.financials.price}
             data={report.priceHistory}
             high52Week={report.high52Week}

@@ -11,7 +11,7 @@ from dotenv import load_dotenv
 load_dotenv(".env.local")
 
 print("Starting Equation AI Backend...")
-print(f"✅ API Keys: GOOGLE={bool(os.getenv('GOOGLE_API_KEY'))}, FINNHUB={bool(os.getenv('FINNHUB_API_KEY'))}, FMP={bool(os.getenv('FMP_API_KEY'))}")
+print(f"API Keys: GOOGLE={bool(os.getenv('GOOGLE_API_KEY'))}, FINNHUB={bool(os.getenv('FINNHUB_API_KEY'))}, FMP={bool(os.getenv('FMP_API_KEY'))}")
 
 # Import the FastAPI app
 from backend.main import app
@@ -21,7 +21,7 @@ try:
     import uvloop
     import asyncio
     asyncio.set_event_loop_policy(uvloop.EventLoopPolicy())
-    print("✅ Using uvloop for better performance")
+    print("Using uvloop for better performance")
 except ImportError:
     pass
 
@@ -36,18 +36,18 @@ try:
     config.loglevel = "info"
     
     print("\n" + "="*60)
-    print("🚀 Backend running on http://0.0.0.0:8000")
+    print("Backend running on http://0.0.0.0:8000")
     print("="*60 + "\n")
     
     asyncio.run(serve(app, config))
     
 except ImportError:
     # Fallback to uvicorn with specific settings
-    print("⚠️  Hypercorn not available, using Uvicorn")
+    print("Hypercorn not available, using Uvicorn")
     import uvicorn
     
     print("\n" + "="*60)
-    print("🚀 Backend running on http://0.0.0.0:8000")
+    print("Backend running on http://0.0.0.0:8000")
     print("="*60 + "\n")
     
     # Windows-specific settings

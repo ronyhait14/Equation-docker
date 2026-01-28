@@ -4,13 +4,14 @@
 # Core Framework
 fastapi==0.109.0              # Web framework for building REST APIs
 uvicorn[standard]==0.27.0     # ASGI server for running FastAPI
-uvicorn==0.27.0
 
 # HTTP & Async
 httpx==0.26.0                 # Async HTTP client for external API calls
 
 # Data Validation
-pydantic==2.5.0               # Data validation using Python type hints
+# NOTE: Python 3.13 requires a pydantic-core wheel; older pins may try to build
+# from source (needs Rust). Use a newer Pydantic with prebuilt wheels.
+pydantic>=2.10.0,<3.0.0        # Data validation using Python type hints
 
 # Environment & Configuration
 python-dotenv==1.0.0          # Load environment variables from .env files

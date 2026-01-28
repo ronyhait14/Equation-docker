@@ -28,6 +28,10 @@ interface StockQuote {
   history: { date: string; close: number }[];
 }
 
+function round2(n: number): number {
+  return Math.round(n * 100) / 100;
+}
+
 // Finnhub API helpers
 async function fetchFinnhubQuote(symbol: string) {
   const res = await fetch(
@@ -101,8 +105,59 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Ticker parameter is required" }, { status: 400 });
   }
 
+  // Always fetch Yahoo chart data (no auth) so UI can load even without API keys.
+  // If Finnhub isn't configured, we return a minimal quote from Yahoo meta fields.
   if (!FINNHUB_API_KEY) {
-    return NextResponse.json({ error: "Finnhub API key not configured" }, { status: 500 });
+    const chartData = await fetchYahooChart(ticker, period);
+    const chartResult = chartData?.chart?.result?.[0];
+    const meta = chartResult?.meta || {};
+
+    const price = Number(meta?.regularMarketPrice) || 0;
+    const previousClose = Number(meta?.chartPreviousClose) || 0;
+    const change = price && previousClose ? price - previousClose : 0;
+    const changePercent = previousClose ? (change / previousClose) * 100 : 0;
+
+    const history: { date: string; close: number }[] = [];
+    if (chartResult?.timestamp && chartResult?.indicators?.quote?.[0]?.close) {
+      const timestamps: number[] = chartResult.timestamp;
+      const closes: Array<number | null> = chartResult.indicators.quote[0].close;
+      for (let i = 0; i < timestamps.length; i++) {
+        if (closes[i] != null) {
+          history.push({
+            date: new Date(timestamps[i] * 1000).toISOString(),
+            close: round2(closes[i] as number),
+          });
+        }
+      }
+    }
+
+    const quote: StockQuote = {
+      symbol: ticker,
+      name: ticker,
+      price: round2(price),
+      change: round2(change),
+      changePercent: round2(changePercent),
+      previousClose: round2(previousClose),
+      open: round2(Number(meta?.regularMarketOpen) || price),
+      dayHigh: round2(Number(meta?.regularMarketDayHigh) || price),
+      dayLow: round2(Number(meta?.regularMarketDayLow) || price),
+      fiftyTwoWeekHigh: round2(Number(meta?.fiftyTwoWeekHigh) || price),
+      fiftyTwoWeekLow: round2(Number(meta?.fiftyTwoWeekLow) || price),
+      volume: Number(meta?.regularMarketVolume) || 0,
+      avgVolume: Number(meta?.averageDailyVolume3Month) || 0,
+      marketCap: Number(meta?.marketCap) || 0,
+      beta: null,
+      pe: null,
+      eps: null,
+      earningsDate: null,
+      dividendYield: null,
+      exDividendDate: null,
+      bid: price ? round2(price - 0.01) : null,
+      ask: price ? round2(price + 0.01) : null,
+      history,
+    };
+
+    return NextResponse.json(quote);
   }
 
   try {
@@ -157,13 +212,13 @@ export async function GET(request: Request) {
     const quote: StockQuote = {
       symbol: ticker,
       name: profileData?.name || ticker,
-      price: Math.round(price * 100) / 100,
-      change: Math.round(change * 100) / 100,
-      changePercent: Math.round(changePercent * 100) / 100,
-      previousClose: Math.round(quoteData.pc * 100) / 100,
-      open: Math.round(quoteData.o * 100) / 100,
-      dayHigh: Math.round(quoteData.h * 100) / 100,
-      dayLow: Math.round(quoteData.l * 100) / 100,
+      price: round2(price),
+      change: round2(change),
+      changePercent: round2(changePercent),
+      previousClose: round2(quoteData.pc),
+      open: round2(quoteData.o),
+      dayHigh: round2(quoteData.h),
+      dayLow: round2(quoteData.l),
       fiftyTwoWeekHigh: metrics["52WeekHigh"] || quoteData.h,
       fiftyTwoWeekLow: metrics["52WeekLow"] || quoteData.l,
       volume: Math.round((metrics["10DayAverageTradingVolume"] || 0) * 1e6),
@@ -175,8 +230,8 @@ export async function GET(request: Request) {
       earningsDate,
       dividendYield: metrics.dividendYieldIndicatedAnnual ? metrics.dividendYieldIndicatedAnnual * 100 : null,
       exDividendDate: metrics.exDividendDate || null,
-      bid: Math.round((price - 0.01) * 100) / 100,
-      ask: Math.round((price + 0.01) * 100) / 100,
+      bid: round2(price - 0.01),
+      ask: round2(price + 0.01),
       history,
     };
 

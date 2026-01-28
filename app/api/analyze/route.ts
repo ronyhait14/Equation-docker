@@ -194,25 +194,8 @@ function generateQuarterlyRevenueData(annualRevenue: number, revenueGrowth: numb
 // Fetch price history from Yahoo Finance API (public endpoint)
 async function fetchPriceHistory(symbol: string): Promise<Array<{ date: string; price: number; high52Week: number; low52Week: number }>> {
   try {
-    // Use Yahoo Finance query API to get historical price data
-    const response = await fetch(
-      `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${symbol}?modules=price,summaryDetail`,
-      {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-        }
-      }
-    );
-
-    if (!response.ok) return [];
-
-    const data = await response.json();
-    const priceData = data?.quoteSummary?.result?.[0]?.price;
-    const summaryData = data?.quoteSummary?.result?.[0]?.summaryDetail;
-
-    if (!priceData) return [];
-
-    // Get historical chart data - trying alternative endpoint
+    // The v8 chart endpoint is the most reliable public Yahoo endpoint.
+    // (quoteSummary often fails without cookies/crumb.)
     const chartResponse = await fetch(
       `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=60d`,
       {
@@ -228,30 +211,33 @@ async function fetchPriceHistory(symbol: string): Promise<Array<{ date: string; 
     }
 
     const chartData = await chartResponse.json();
-    const quotes = chartData?.chart?.result?.[0]?.quote || [];
-    const timestamps = chartData?.chart?.result?.[0]?.timestamp || [];
+    const result = chartData?.chart?.result?.[0];
+    const quotes = result?.indicators?.quote?.[0] || null;
+    const closes: Array<number | null> = quotes?.close || [];
+    const timestamps: number[] = result?.timestamp || [];
+    const meta = result?.meta || {};
 
-    if (quotes.length === 0 || timestamps.length === 0) {
+    if (!Array.isArray(closes) || closes.length === 0 || timestamps.length === 0) {
       return [];
     }
 
-    const high52Week = summaryData?.fiftyTwoWeekHigh?.raw || priceData?.regularMarketPrice?.raw || 0;
-    const low52Week = summaryData?.fiftyTwoWeekLow?.raw || priceData?.regularMarketPrice?.raw * 0.8 || 0;
+    const high52Week = Number(meta?.fiftyTwoWeekHigh) || 0;
+    const low52Week = Number(meta?.fiftyTwoWeekLow) || 0;
 
     // Convert to our format
-    const priceHistory = quotes
-      .map((quote: any, idx: number) => {
-        const timestamp = timestamps[idx];
-        if (!timestamp || !quote.close) return null;
+    const priceHistory = timestamps
+      .map((timestamp: number, idx: number) => {
+        const close = closes[idx];
+        if (!timestamp || close == null) return null;
 
         const date = new Date(timestamp * 1000);
         const formattedDate = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
         return {
           date: formattedDate,
-          price: quote.close,
-          high52Week,
-          low52Week
+          price: close,
+          high52Week: high52Week || close,
+          low52Week: low52Week || close
         };
       })
       .filter((item: any) => item !== null)
@@ -482,15 +468,78 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Ticker is required" }, { status: 400 });
     }
 
-    if (!FINNHUB_API_KEY) {
-      return NextResponse.json({ error: "Finnhub API key not configured" }, { status: 500 });
-    }
-
     const symbol = ticker.toUpperCase();
     
+    // Always try to fetch Yahoo price history so the report chart can render.
+    const priceHistory = await fetchPriceHistory(symbol);
+
+    // If Finnhub isn't configured, return a minimal report based on Yahoo-only data.
+    // This keeps the UI usable (including the historical price chart) in local/dev setups.
+    if (!FINNHUB_API_KEY) {
+      const currentPrice =
+        priceHistory.length > 0 ? priceHistory[priceHistory.length - 1]?.price : 0;
+
+      const high52Week =
+        priceHistory.length > 0
+          ? Math.max(...priceHistory.map((p) => p.high52Week ?? p.price))
+          : undefined;
+      const low52Week =
+        priceHistory.length > 0
+          ? Math.min(...priceHistory.map((p) => p.low52Week ?? p.price))
+          : undefined;
+
+      const steps: StepResult[] = [...QUALITATIVE_STEPS, ...QUANTITATIVE_STEPS, ...FINANCIAL_STEPS].map(
+        (step) => ({
+          stepId: step.id,
+          finding: `Step ${step.id}: ${step.name} (API keys not configured; generated a minimal report from Yahoo price history).`,
+          status: "completed" as const,
+        })
+      );
+
+      const minimalReport: AnalysisReport = {
+        id: `report-${symbol}-${Date.now()}`,
+        ticker: symbol,
+        companyName: symbol,
+        logoUrl: "",
+        convictionScore: 50,
+        verdict: "Hold",
+        executiveSummary:
+          "API keys are not configured. This is a minimal report generated from Yahoo price history so charts render.",
+        investmentThesis: [],
+        primaryRisks: ["Missing API keys: FINNHUB_API_KEY (and optional FMP/GOOGLE keys)."],
+        createdAt: new Date().toISOString(),
+        steps,
+        swot: { strengths: [], weaknesses: [], opportunities: [], threats: [] },
+        porterForces: {
+          competitiveRivalry: 5,
+          supplierPower: 5,
+          buyerPower: 5,
+          threatOfSubstitution: 5,
+          threatOfNewEntry: 5,
+        },
+        tam: { current: 0, projected: 0, cagr: 0 },
+        targetPrices: { dcf: currentPrice, peMultiple: currentPrice, psMultiple: currentPrice, analystConsensus: currentPrice },
+        financials: {
+          price: currentPrice || 0,
+          marketCap: 0,
+          peRatio: 0,
+          revenue: 0,
+          revenueGrowth: 0,
+          grossMargin: 0,
+          eps: 0,
+        },
+        high52Week,
+        low52Week,
+        priceHistory: priceHistory.length > 0 ? priceHistory : [],
+        quarterlyRevenue: [],
+        news: [],
+      };
+
+      return NextResponse.json(minimalReport);
+    }
+
     // Step 1: Fetch all real data from Finnhub and Yahoo
     const finnhubData = await fetchFinnhubData(symbol);
-    const priceHistory = await fetchPriceHistory(symbol);  // Fetch real price history
     
     // Step 1b: Fetch FMP data for more detailed financials
     const fmpAnnualRevenue = await fetchFMPAnnualRevenue(symbol);
